@@ -696,8 +696,15 @@ _Note: bot availability changes. If one doesn't work, try the next one._
 | 640 | @YzeNet_bot | 2026-11 | [t.me/YzeNet_bot](https://t.me/YzeNet_bot) |
 | 641 | @zapretvpns_bot | 2026-11 | [t.me/zapretvpns_bot](https://t.me/zapretvpns_bot) |
 | 642 | @zavoz_vpn_bot | 2026-11 | [t.me/zavoz_vpn_bot](https://t.me/zavoz_vpn_bot) |
-| 643 | @zero_ping_vpn_bot | 2026-11 | [t.me/zero_ping_vpn_bot](https://t.me/zero_ping_vpn_bot) |
-| 644 | @zlupavpnbot | 2026-11 | [t.me/zlupavpnbot](https://t.me/zlupavpnbot) |
+| 643 | @zavpnrobot | 2026-12 | [t.me/zavpnrobot](https://t.me/zavpnrobot) |
+| 644 | @zero2vpnbot | 2026-12 | [t.me/zero2vpnbot](https://t.me/zero2vpnbot) |
+| 645 | @zero_ping_vpn_bot | 2026-11 | [t.me/zero_ping_vpn_bot](https://t.me/zero_ping_vpn_bot) |
+| 646 | @zipvpnbot | 2026-12 | [t.me/zipvpnbot](https://t.me/zipvpnbot) |
+| 647 | @zlupavpnbot | 2026-11 | [t.me/zlupavpnbot](https://t.me/zlupavpnbot) |
+| 648 | @zolo_vpnbot | 2026-12 | [t.me/zolo_vpnbot](https://t.me/zolo_vpnbot) |
+| 649 | @ZonaVpn_Robot | 2026-12 | [t.me/ZonaVpn_Robot](https://t.me/ZonaVpn_Robot) |
+| 650 | @zoomerskyvpn_bot | 2026-12 | [t.me/zoomerskyvpn_bot](https://t.me/zoomerskyvpn_bot) |
+| 651 | @zoomVPN_bot | 2026-12 | [t.me/zoomVPN_bot](https://t.me/zoomVPN_bot) |
 <!-- BOTS:END -->
 
 Source of truth: [`data/bots.json`](data/bots.json). The table is generated and always sorted A–Z. Links are clean `https://t.me/<handle>` — no referral or tracking params. 600+ bots and growing.

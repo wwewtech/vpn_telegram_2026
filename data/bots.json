@@ -641,6 +641,13 @@
   { "handle": "YzeNet_bot", "verified": "2026-11" },
   { "handle": "zapretvpns_bot", "verified": "2026-11" },
   { "handle": "zavoz_vpn_bot", "verified": "2026-11" },
+  { "handle": "zavpnrobot", "verified": "2026-12" },
+  { "handle": "zero2vpnbot", "verified": "2026-12" },
   { "handle": "zero_ping_vpn_bot", "verified": "2026-11" },
-  { "handle": "zlupavpnbot", "verified": "2026-11" }
+  { "handle": "zipvpnbot", "verified": "2026-12" },
+  { "handle": "zlupavpnbot", "verified": "2026-11" },
+  { "handle": "zolo_vpnbot", "verified": "2026-12" },
+  { "handle": "ZonaVpn_Robot", "verified": "2026-12" },
+  { "handle": "zoomerskyvpn_bot", "verified": "2026-12" },
+  { "handle": "zoomVPN_bot", "verified": "2026-12" }
 ]
