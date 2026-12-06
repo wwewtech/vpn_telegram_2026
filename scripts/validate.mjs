@@ -11,8 +11,17 @@
 // ссылка в нём так же недопустима, как в русской версии.
 //
 // Запуск: node scripts/validate.mjs
-import { readFileSync } from 'node:fs';
-import { README_EN_PATH, README_PATH, collectProblems, loadBots } from './lib.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  LIVENESS_DIR,
+  README_EN_PATH,
+  README_PATH,
+  collectProblems,
+  collectSeedDeathProblems,
+  loadBots,
+  loadSnapshots,
+} from './lib.mjs';
 
 let bots;
 try {
@@ -35,6 +44,23 @@ for (const [label, filePath] of [['README.md', README_PATH], ['README_EN.md', RE
   }
   for (const problem of collectProblems(bots, text)) {
     problems.push(`${label}: ${problem}`);
+  }
+}
+
+if (existsSync(LIVENESS_DIR)) {
+  try {
+    loadSnapshots();
+  } catch (error) {
+    problems.push(error.message);
+  }
+  const seedPath = path.join(LIVENESS_DIR, 'seed-deaths.json');
+  if (existsSync(seedPath)) {
+    try {
+      const seed = JSON.parse(readFileSync(seedPath, 'utf8'));
+      problems.push(...collectSeedDeathProblems(seed));
+    } catch (error) {
+      problems.push(`seed-deaths.json: ${error.message}`);
+    }
   }
 }
 

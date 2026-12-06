@@ -339,8 +339,9 @@ const report = renderReport(results, new Date().toISOString().slice(0, 10));
 const snapshotDate = new Date().toISOString().slice(0, 10);
 const snapshotPath = path.join(LIVENESS_DIR, `${snapshotDate}.json`);
 const newSnapshot = buildLivenessSnapshot(results, snapshotDate);
-let snapshotChanged = !existsSync(snapshotPath);
-if (!snapshotChanged) {
+const hadSnapshot = existsSync(snapshotPath);
+let snapshotChanged = !hadSnapshot;
+if (hadSnapshot) {
   try {
     const existing = JSON.parse(readFileSync(snapshotPath, 'utf8'));
     // Состав каталога изменился — снапшот дня больше не соответствует каталогу.
@@ -354,7 +355,7 @@ if (!snapshotChanged) {
 if (snapshotChanged) {
   mkdirSync(LIVENESS_DIR, { recursive: true });
   writeFileSync(snapshotPath, serializeSnapshot(newSnapshot), 'utf8');
-  console.log(`liveness: снапшот ${existsSync(snapshotPath) ? 'обновлён (состав каталога изменился)' : 'записан'} — ${snapshotPath} (ok: ${newSnapshot.ok}, dead: ${newSnapshot.dead}).`);
+  console.log(`liveness: снапшот ${hadSnapshot ? 'обновлён (состав каталога изменился)' : 'записан'} — ${snapshotPath} (ok: ${newSnapshot.ok}, dead: ${newSnapshot.dead}).`);
 } else {
   console.log(`liveness: снапшот ${snapshotDate} уже существует — не перезаписываю.`);
 }
