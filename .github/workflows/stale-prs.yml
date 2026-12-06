@@ -1,0 +1,104 @@
+# Еженедельная проверка зависших PR.
+#
+# Раз в неделю (и вручную) ищет открытые PR, которые висят без обновлений
+# больше 14 дней, и ведёт ОДИН Issue со списком. При появлении свежих
+# обновлений список пересобирается, при отсутствии зависших — Issue закрывается.
+#
+# Почему отдельный workflow: на проекте PR приходят пачками (серии по 25
+# ботов и авто-PR linkcheck). Без напоминания старые PR легко теряются
+# в общем списке. Один Issue вместо комментариев в каждый PR: меньше шума.
+name: Stale PR watch
+
+on:
+  schedule:
+    - cron: '0 8 * * 2'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Порог простоя PR в днях'
+        required: false
+        default: '14'
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: stale-pr-watch
+  cancel-in-progress: false
+
+jobs:
+  stale:
+    name: Check stale PRs and maintain the tracking issue
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Find stale PRs
+        id: stale
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAYS: ${{ github.event.inputs.days || '14' }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! [[ "$DAYS" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Ошибка: days должен быть положительным целым числом, получено: '$DAYS'" >&2
+            exit 1
+          fi
+          # PR без обновлений дольше DAYS дней: используем updatedAt,
+          # а не createdAt — активный PR не должен считаться зависшим.
+          CUTOFF=$(date -u -d "$DAYS days ago" +%s)
+          ROWS_FILE="$RUNNER_TEMP/stale-rows.md"
+          REPORT_FILE="$RUNNER_TEMP/stale-report.md"
+
+          gh pr list --state open --limit 200 \
+            --json number,title,author,updatedAt,isDraft \
+            --jq --arg repo "$REPO" --argjson cutoff "$CUTOFF" '
+              [ .[] | select((.updatedAt | fromdateiso8601) < $cutoff) ]
+              | sort_by(.updatedAt)
+              | .[]
+              | "| [#\(.number)](https://github.com/\($repo)/pull/\(.number)) | @\(.author.login) | \(.updatedAt)\(if .isDraft then " (draft)" else "" end) | \(.title | gsub("[\\r\\n]+"; " ") | gsub("\\|"; "\\|")) |"
+            ' > "$ROWS_FILE"
+
+          COUNT=$(wc -l < "$ROWS_FILE" | tr -d ' ')
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Зависшие PR (без обновлений больше $DAYS дней)"
+            echo ""
+            if [ "$COUNT" -eq 0 ]; then
+              echo "Открытых PR с простоем больше $DAYS дней нет."
+            else
+              echo "Найдено: **$COUNT**. Отсортированы по дате обновления."
+              echo ""
+              echo "| PR | Автор | Обновлён (UTC) | Заголовок |"
+              echo "| --- | --- | --- | --- |"
+              cat "$ROWS_FILE"
+            fi
+            echo ""
+            echo "_Обновляется автоматически: workflow Stale PR watch. Порог: $DAYS дней._"
+          } > "$REPORT_FILE"
+          cat "$REPORT_FILE"
+
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="Зависшие PR"
+          REPORT_FILE="$RUNNER_TEMP/stale-report.md"
+          ISSUE=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title --jq --arg title "$TITLE" '.[] | select(.title == $title) | .number' | head -n 1)
+          if [ "${{ steps.stale.outputs.count }}" -eq 0 ]; then
+            echo "Зависших PR нет."
+            if [ -n "$ISSUE" ]; then
+              gh issue comment "$ISSUE" --body "Обновление: зависших PR больше нет ✅" && gh issue close "$ISSUE"
+            fi
+            exit 0
+          fi
+          if [ -n "$ISSUE" ]; then
+            gh issue edit "$ISSUE" --body-file "$REPORT_FILE"
+          else
+            gh issue create --title "$TITLE" --body-file "$REPORT_FILE"
+          fi

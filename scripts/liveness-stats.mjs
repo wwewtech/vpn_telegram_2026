@@ -105,14 +105,18 @@ if (snapshots.length === 0) {
 
 const markdown = process.argv.includes('--markdown');
 
+const hasNotbot = stats.weekly.some((w) => (w.notbot ?? 0) > 0);
+
 if (markdown) {
   if (snapshots.length > 0) {
     console.log(`### Реестр живости: ${stats.snapshots} наблюдений`);
     console.log('');
-    console.log('| Дата | Живые | Мёртвые | Недоступные |');
-    console.log('| --- | --- | --- | --- |');
+    const cols = hasNotbot ? ['Дата', 'Живые', 'Мёртвые', 'Недоступные', 'Не боты'] : ['Дата', 'Живые', 'Мёртвые', 'Недоступные'];
+    console.log(`| ${cols.join(' | ')} |`);
+    console.log(`| ${cols.map(() => '---').join(' | ')} |`);
     for (const w of stats.weekly) {
-      console.log(`| ${w.date} | ${w.ok} | ${w.dead} | ${w.unreachable} |`);
+      const cells = hasNotbot ? [w.date, w.ok, w.dead, w.unreachable, w.notbot ?? 0] : [w.date, w.ok, w.dead, w.unreachable];
+      console.log(`| ${cells.join(' | ')} |`);
     }
     console.log('');
   }
@@ -127,7 +131,8 @@ if (snapshots.length > 0) {
   console.log('');
   console.log('По прогонам:');
   for (const w of stats.weekly) {
-    console.log(`  ${w.date}: ok=${w.ok} dead=${w.dead} unreachable=${w.unreachable}`);
+    const extra = hasNotbot ? ` notbot=${w.notbot ?? 0}` : '';
+    console.log(`  ${w.date}: ok=${w.ok} dead=${w.dead} unreachable=${w.unreachable}${extra}`);
   }
   console.log('');
 }

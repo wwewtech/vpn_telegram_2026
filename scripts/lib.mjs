@@ -140,9 +140,7 @@ export function isWellFormed(bots) {
   );
 }
 
-// Таблица README: нумерация и ссылки собираются только из хендла — реферальных параметров не бывает.
-// Колонка «Проверено» появляется, когда хотя бы у одной записи заполнено поле "verified".
-export function buildTable(bots) {
+function formatBotTable(bots, { handleHeader, verifiedHeader, linkHeader }) {
   const withVerified = bots.some((bot) => typeof bot.verified === 'string');
   const rows = bots.map((bot, index) => {
     const link = `[t.me/${bot.handle}](https://t.me/${bot.handle})`;
@@ -150,9 +148,15 @@ export function buildTable(bots) {
     const verified = typeof bot.verified === 'string' ? bot.verified : '—';
     return `| ${index + 1} | @${bot.handle} | ${verified} | ${link} |`;
   });
-  const header = withVerified ? '| # | Бот | Проверено | Ссылка |' : '| # | Бот | Ссылка |';
+  const header = withVerified ? `| # | ${handleHeader} | ${verifiedHeader} | ${linkHeader} |` : `| # | ${handleHeader} | ${linkHeader} |`;
   const separator = withVerified ? '| --- | --- | --- | --- |' : '| --- | --- | --- |';
   return [header, separator, ...rows].join('\n');
+}
+
+// Таблица README: нумерация и ссылки собираются только из хендла — реферальных параметров не бывает.
+// Колонка «Проверено» появляется, когда хотя бы у одной записи заполнено поле "verified".
+export function buildTable(bots) {
+  return formatBotTable(bots, { handleHeader: 'Бот', verifiedHeader: 'Проверено', linkHeader: 'Ссылка' });
 }
 
 function findRegion(source) {
@@ -191,16 +195,7 @@ const EN_COUNT_RES = [/\b\d+\+\s+bots\b/gi, /\b\d+\+\s+VPN\s+bots\b/gi];
 // Английская таблица каталога: те же данные, что и в buildTable, но заголовки
 // колонок на английском. Строится только из хендла и verified — как русская.
 export function buildTableEn(bots) {
-  const withVerified = bots.some((bot) => typeof bot.verified === 'string');
-  const rows = bots.map((bot, index) => {
-    const link = `[t.me/${bot.handle}](https://t.me/${bot.handle})`;
-    if (!withVerified) return `| ${index + 1} | @${bot.handle} | ${link} |`;
-    const verified = typeof bot.verified === 'string' ? bot.verified : '—';
-    return `| ${index + 1} | @${bot.handle} | ${verified} | ${link} |`;
-  });
-  const header = withVerified ? '| # | Bot | Verified | Link |' : '| # | Bot | Link |';
-  const separator = withVerified ? '| --- | --- | --- | --- |' : '| --- | --- | --- |';
-  return [header, separator, ...rows].join('\n');
+  return formatBotTable(bots, { handleHeader: 'Bot', verifiedHeader: 'Verified', linkHeader: 'Link' });
 }
 
 // Синхронизирует README_EN.md с данными: бейдж updated-YYYY.MM (stamp — значение
@@ -446,13 +441,22 @@ export function listSnapshotDates(dir = LIVENESS_DIR) {
 // битый снапшот грузился молча. Чистая функция: (объект, схема) → проблемы.
 export function livenessProblems(snapshot, schema) {
   if (!schema || typeof schema !== 'object') return ['схема liveness не передана или не объект'];
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+    return ['снапшот должен быть объектом'];
+  }
   const problems = [];
   const req = Array.isArray(schema.required) ? schema.required : [];
   for (const key of req) {
     if (!(key in snapshot)) problems.push(`нет обязательного поля "${key}"`);
   }
   const props = schema.properties ?? {};
-  for (const key of ['date', 'total', 'ok', 'dead', 'unreachable']) {
+  if (schema.additionalProperties === false) {
+    const allowed = new Set(Object.keys(props));
+    for (const key of Object.keys(snapshot)) {
+      if (!allowed.has(key)) problems.push(`неизвестное поле "${key}"`);
+    }
+  }
+  for (const key of ['date', 'total', 'ok', 'dead', 'unreachable', 'notbot']) {
     const rule = props[key];
     if (!rule || snapshot[key] === undefined) continue;
     if (rule.type === 'integer' && !Number.isInteger(snapshot[key])) {
@@ -461,16 +465,85 @@ export function livenessProblems(snapshot, schema) {
     if (rule.type === 'string' && typeof snapshot[key] !== 'string') {
       problems.push(`"${key}" должно быть строкой, получено ${JSON.stringify(snapshot[key])}`);
     }
+    if (rule.minimum !== undefined && typeof snapshot[key] === 'number' && Number.isFinite(snapshot[key]) && snapshot[key] < rule.minimum) {
+      problems.push(`"${key}" должно быть >= ${rule.minimum}, получено ${snapshot[key]}`);
+    }
     if (rule.pattern && typeof snapshot[key] === 'string' && !new RegExp(rule.pattern).test(snapshot[key])) {
       problems.push(`"${key}" не подходит под шаблон ${rule.pattern}`);
     }
   }
-  // statuses: ключи — хендлы, значения — только ok|dead|unreachable
+  // Инварианты счётчиков: сумма статусов и размер карты statuses совпадают с total.
+  if (
+    Number.isInteger(snapshot.total) &&
+    Number.isInteger(snapshot.ok) &&
+    Number.isInteger(snapshot.dead) &&
+    Number.isInteger(snapshot.unreachable) &&
+    (snapshot.notbot === undefined || Number.isInteger(snapshot.notbot))
+  ) {
+    const sum = snapshot.ok + snapshot.dead + snapshot.unreachable + (snapshot.notbot ?? 0);
+    if (snapshot.total !== sum) {
+      problems.push(`total (${snapshot.total}) не равен сумме счётчиков (${sum})`);
+    }
+  }
+  if (Number.isInteger(snapshot.total) && snapshot.statuses && typeof snapshot.statuses === 'object' && !Array.isArray(snapshot.statuses)) {
+    const keysCount = Object.keys(snapshot.statuses).length;
+    if (keysCount !== snapshot.total) {
+      problems.push(`число записей в statuses (${keysCount}) не совпадает с total (${snapshot.total})`);
+    }
+  }
+  // statuses: ключи — хендлы, значения — только ok|dead|unreachable|notbot
   const statusRule = props.statuses?.additionalProperties;
   if (statusRule?.pattern && snapshot.statuses && typeof snapshot.statuses === 'object') {
     const re = new RegExp(statusRule.pattern);
     for (const [handle, status] of Object.entries(snapshot.statuses)) {
       if (!re.test(status)) problems.push(`statuses["${handle}"] = ${JSON.stringify(status)} — недопустимый статус`);
+    }
+  }
+  return problems;
+}
+
+const ISO_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+function isValidIsoDate(value) {
+  if (typeof value !== 'string' || !ISO_DATE_RE.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+// Валидация data/liveness/seed-deaths.json (формат записей, даты и уникальность хендлов без учёта регистра).
+export function collectSeedDeathProblems(seed) {
+  if (!seed || typeof seed !== 'object' || Array.isArray(seed)) {
+    return ['seed-deaths.json должен быть JSON-объектом'];
+  }
+  const problems = [];
+  const seen = new Map();
+  for (const [handle, info] of Object.entries(seed)) {
+    if (handle.startsWith('_')) continue;
+    if (!HANDLE_RE.test(handle)) {
+      problems.push(`seed-deaths["@${handle}"]: некорректный Telegram-хендл`);
+    }
+    const lower = handle.toLowerCase();
+    if (seen.has(lower)) {
+      problems.push(`seed-deaths["@${handle}"]: дубликат без учёта регистра с "@${seen.get(lower)}"`);
+    } else {
+      seen.set(lower, handle);
+    }
+    if (!info || typeof info !== 'object' || Array.isArray(info)) {
+      problems.push(`seed-deaths["@${handle}"]: запись должна быть объектом`);
+      continue;
+    }
+    if (!isValidIsoDate(info.diedOn)) {
+      problems.push(`seed-deaths["@${handle}"]: поле diedOn обязательно и должно быть валидной датой YYYY-MM-DD`);
+    }
+    if (info.firstSeen !== undefined && !isValidIsoDate(info.firstSeen)) {
+      problems.push(`seed-deaths["@${handle}"]: поле firstSeen должно быть валидной датой YYYY-MM-DD`);
+    }
+    if (isValidIsoDate(info.firstSeen) && isValidIsoDate(info.diedOn) && info.firstSeen > info.diedOn) {
+      problems.push(`seed-deaths["@${handle}"]: firstSeen (${info.firstSeen}) позже diedOn (${info.diedOn})`);
+    }
+    if (info.note !== undefined && (typeof info.note !== 'string' || info.note.trim() === '')) {
+      problems.push(`seed-deaths["@${handle}"]: поле note должно быть непустой строкой`);
     }
   }
   return problems;
@@ -548,7 +621,13 @@ export function computeLivenessStats(snapshots) {
   }
   deaths.sort((a, b) => a.handle.toLowerCase().localeCompare(b.handle.toLowerCase()));
 
-  const weekly = ordered.map((s) => ({ date: s.date, ok: s.ok, dead: s.dead, unreachable: s.unreachable }));
+  const weekly = ordered.map((s) => ({
+    date: s.date,
+    ok: s.ok,
+    dead: s.dead,
+    unreachable: s.unreachable,
+    notbot: s.notbot ?? 0,
+  }));
 
   return { snapshots: snapshots.length, weekly, deaths, lastStatus };
 }
