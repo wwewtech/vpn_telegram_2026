@@ -55,9 +55,13 @@ jobs:
           ROWS_FILE="$RUNNER_TEMP/stale-rows.md"
           REPORT_FILE="$RUNNER_TEMP/stale-report.md"
 
+          # --arg/--argjson — флаги jq, а не gh (gh знает только --jq '<expr>'),
+          # поэтому JSON пайпим в jq. pipefail: падение gh не должно выглядеть
+          # как «зависших PR нет» с пустым входом у jq.
+          set -o pipefail
           gh pr list --state open --limit 200 \
             --json number,title,author,updatedAt,isDraft \
-            --jq --arg repo "$REPO" --argjson cutoff "$CUTOFF" '
+          | jq -r --arg repo "$REPO" --argjson cutoff "$CUTOFF" '
               [ .[] | select((.updatedAt | fromdateiso8601) < $cutoff) ]
               | sort_by(.updatedAt)
               | .[]
@@ -89,7 +93,8 @@ jobs:
         run: |
           TITLE="Зависшие PR"
           REPORT_FILE="$RUNNER_TEMP/stale-report.md"
-          ISSUE=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title --jq --arg title "$TITLE" '.[] | select(.title == $title) | .number' | head -n 1)
+          ISSUES=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title | jq -r --arg title "$TITLE" '.[] | select(.title == $title) | .number')
+          ISSUE=$(printf '%s\n' "$ISSUES" | head -n 1)
           if [ "${{ steps.stale.outputs.count }}" -eq 0 ]; then
             echo "Зависших PR нет."
             if [ -n "$ISSUE" ]; then
