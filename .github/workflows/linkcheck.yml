@@ -8,7 +8,7 @@ on:
 permissions:
   contents: write
   issues: write
-  pull-requests: write # ДЕФИС! pull_requests — невалидное имя: GitHub отклонял workflow (HTTP 422 "Unexpected value 'pull_requests'"). Без этого права gh pr create падал: "Resource not accessible by integration"
+  pull-requests: write
 
 concurrency:
   group: linkcheck
@@ -31,46 +31,25 @@ jobs:
         id: linkcheck
         continue-on-error: true
         run: |
-          # Отчёт создаётся заново ДО запуска: checkout/старый пустой файл не должен
-          # превращать падение скрипта до записи в ложное «все ссылки доступны».
           printf '## Автопроверка ссылок: сбой метода\n\nСкрипт завершился аварийно до записи итогового отчёта. Данные каталога не подтверждены; смотрите лог этого workflow.\n' > link-report.md
           node scripts/check-links.mjs --out link-report.md --stamp-verified
 
-      # Verified-обновления идут через PR: защита main запрещает прямые пуши
-      # (required PR + checks + enforce admins) — и GITHUB_TOKEN не исключение.
-      # Бот создаёт ветку и PR; мержить — за человеком (или админ-мержем ниже).
       - name: Create auto-PR with verified updates
         if: success() && steps.linkcheck.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_TITLE: "chore: автопроверка — verified обновлён"
         run: |
-          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+          if git diff --quiet; then
             echo "verified: изменений нет — PR не нужен."
             exit 0
           fi
           BRANCH="auto/verified-$(date -u +%Y-%m-%d)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Снапшот liveness (data/liveness/) — новые untracked-файлы, git diff их
-          # не видит, поэтому проверка выше учитывает ls-files --others.
-          git add data/bots.json data/liveness README.md README_EN.md
-          # ВАЖНО: без [skip ci]. С [skip ci] workflows не запускались бы на
-          # этом коммите (документация GitHub: skipping-workflow-runs), required
-          # check "Validate data and README" остался бы "Expected" навсегда —
-          # и смёрджить авто-PR смог бы только админ с bypass. Пусть CI гоняется:
-          # check бесплатный, а merge становится доступен обычным путём.
+          git add data/bots.json README.md README_EN.md
           git commit -m "chore: auto-verify bots — verified stamped by weekly check"
-          # R7 (раунд 10): повторный прогон в тот же день падал на push — ветка
-          # auto/verified-<дата> остаётся после squash-мерджа PR (GitHub её не
-          # удаляет), и push без pull получал rejected (воспроизведено: run
-          # 40382748812). Force-push перезаписывает ветку дня состоянием main+фикс:
-          # если открытый PR того же дня существует — gh pr create скажет «уже
-          # существует», а коммит в его ветке обновится и CI прогонится заново.
           git push --force origin "HEAD:$BRANCH"
-          # Тело PR: отчёт, если он непуст; иначе — пояснение. Проверка -s (а не
-          # "cat ... || echo"): cat пустого файла возвращает код 0, поэтому
-          # fallback не срабатывал и PR создавался с ПУСТЫМ описанием.
           if [ -s link-report.md ]; then
             BODY=$(cat link-report.md)
           else
@@ -79,17 +58,10 @@ jobs:
           gh pr create --title "$PR_TITLE" --body "$BODY" --base main --head "$BRANCH" || echo "PR уже существует"
 
       - name: Open or update issue when dead links are found
-        if: always() # отчёт записан до exit 1 — Issue создаём даже при найденных мёртвых ботах
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Сбой метода (заголовок отчёта) — отдельный титул и БЕЗ метки broken:
-          # раньше рейт-лимит/поломка разметки получали метку «боты дохнут»,
-          # что вводило в заблуждение (N9, раунд 7 охоты).
-          # P4 (раунд 8): оба титула содержат «Автопроверка», поэтому поиск
-          # по подстроке "Автопроверка in:title" матчил ОБА Issue — комменты о
-          # мёртвых улетали в Issue о сбое и наоборот. Каждый поиск ведёт по
-          # своей уникальной части титула.
           if [ -s link-report.md ] && head -1 link-report.md | grep -q "сбой метода"; then
             TITLE="Автопроверка: сбой метода (проверка не завершена)"
             ISSUE=$(gh issue list --state open --search "сбой метода in:title" --json number --jq '.[0].number')
@@ -116,17 +88,12 @@ jobs:
             if [ -n "$ISSUE" ]; then
               gh issue comment "$ISSUE" --body "Обновление: все ссылки доступны ✅" && gh issue close "$ISSUE"
             fi
-            # Q1 (раунд 9): сбой-Issue тоже закрываем при восстановлении метода —
-            # раньше висел вечно, и каждый сбой плодил новый вечный Issue.
             ISSUE_M=$(gh issue list --state open --search "сбой метода in:title" --json number --jq '.[0].number')
             if [ -n "$ISSUE_M" ]; then
               gh issue comment "$ISSUE_M" --body "Обновление: метод проверки восстановлен, полный прогон прошёл без сбоев ✅" && gh issue close "$ISSUE_M"
             fi
           fi
 
-          # continue-on-error нужен, чтобы Issue создавался до завершения job.
-          # Явно возвращаем исходный результат проверки: мёртвые и не-боты —
-          # failure, а не зелёный Link check при наличии проблем в каталоге.
           if [ "${{ steps.linkcheck.outcome }}" != "success" ]; then
             exit 1
           fi

@@ -6,16 +6,13 @@ on:
   pull_request:
 
 permissions:
-  contents: write # нужен для пуша coverage.json в ветку coverage (бейдж); остальное — чтение
+  contents: read
 
 jobs:
   validate:
     name: Validate data and README (node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
-      # engines: node>=20 в package.json — раньше проверялся ТОЛЬКО node 24 (CI и
-      # локально). Контрибьютор с node 20 получал бы «должно работать». Matrix
-      # проверяет оба заявленных варианта: если 20 падает — fail раньше релиза.
       fail-fast: false
       matrix:
         node: [20, 24]
@@ -28,38 +25,5 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
 
-      - name: Run unit tests with coverage
-        run: |
-          # Файлы тестов перечислять не нужно: node --test находит tests/*.test.mjs
-          # сам — новый файл подхватывается автоматически (при явном перечислении
-          # он молча не попадал бы в прогон).
-          node --test --experimental-test-coverage 2>&1 | tee coverage.txt
-          PCT=$(grep -oE 'all files[[:space:]]*\|[[:space:]]*[0-9.]+' coverage.txt | grep -oE '[0-9.]+$' | head -1)
-          echo "Coverage: $PCT%"
-          echo "PCT=$PCT" >> "$GITHUB_ENV"
-
-      - name: Validate data, sorting, schema and links
-        run: npm run validate
-
-      - name: Check that README.md is regenerated and sorted
-        run: node scripts/generate-readme.mjs --check
-
-      # Динамический бейдж: coverage.json пушится force-push в отдельную
-      # незащищённую ветку coverage; README ссылается на shields.io endpoint.
-      # main не трогаем: защита ветки запрещает прямые пуши — и это правильно.
-      # Ветка coverage — orphan с единственным файлом, история не нужна.
-      # matrix: пушим бейдж один раз — только из node 24 (основной версии),
-      # иначе node 20 перезапишет бейдж своим (возможно иным) процентом.
-      - name: Publish coverage badge JSON to coverage branch
-        if: github.ref == 'refs/heads/main' && success() && matrix.node == 24
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          node scripts/coverage-badge-json.mjs "$PCT" /tmp/coverage.json
-          git checkout --orphan badge-tmp
-          git rm -rq --cached . 2>/dev/null || true
-          git clean -fdxq
-          cp /tmp/coverage.json coverage.json
-          git add coverage.json
-          git commit -qm "chore: coverage badge data ($PCT%)"
-          git push -fq origin HEAD:coverage
+      - name: Validate data, tests and README
+        run: npm run check
