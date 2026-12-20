@@ -1,25 +1,45 @@
-// Тесты U7: адаптивная канарейка — «оживление» = помеха, не блок.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
+import { CANARY_DEAD, checkCanary } from '../scripts/check-links.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const cl = readFileSync(path.join(ROOT, 'scripts/check-links.mjs'), 'utf8');
+function livePage(handle) {
+  return `<meta property="og:title" content="${handle}"><meta property="og:description" content="Bot description"><div class="tgme_page_extra">@${handle}</div>`;
+}
 
-test('U7: CANARY_DEAD валиден по HANDLE_RE (t.me отвечает заглушкой на валидные)', () => {
-  const canary = cl.match(/CANARY_DEAD = '([^']+)'/)?.[1];
-  assert.ok(canary);
-  // 24 симв — валидный формат: t.me отвечает Contact-заглушкой (проверено живьём)
-  assert.ok(/^[A-Za-z0-9_]{5,32}$/.test(canary), 'валидный формат — заглушка гарантирована');
+function missingPage(handle) {
+  return `<meta property="og:title" content="Telegram: Contact @${handle}"><meta property="og:description" content="Contact">`;
+}
+
+test('CANARY_DEAD — валидный Telegram-хендл', () => {
+  assert.match(CANARY_DEAD, /^[A-Za-z0-9_]{5,32}$/);
 });
 
-test('U7: оживление канарейки — ворнинг, не блок (по коду checkCanary)', () => {
-  // старое поведение: return { ok: false } при НЕ-Contact → linkcheck навсегда сломан
-  // новое: console.warn + продолжение — ветка оживления НЕ возвращает ok:false
-  const block = cl.match(/U7: хендл «ожил»[\s\S]*?return \{ ok: true \}/)?.[0];
-  assert.ok(block, 'ветка оживления должна завершаться ok:true (не блокируя)');
-  assert.ok(block.includes('console.warn'), 'ворнинг выводится');
-  assert.ok(!block.includes("ok: false, detail: `несуществующий"), 'старый фатал удалён из ветки оживления');
+test('checkCanary: живые и мёртвые страницы распознаются', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+  globalThis.fetch = async (url) => {
+    const handle = new URL(url).pathname.slice(1);
+    const html = handle === CANARY_DEAD ? missingPage(handle) : livePage(handle);
+    return new Response(html, { status: 200 });
+  };
+  assert.deepEqual(await checkCanary(), { ok: true });
+});
+
+test('checkCanary: ожившая мёртвая канарейка — предупреждение, не блокировка', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const warnings = [];
+  const originalWarn = console.warn;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    console.warn = originalWarn;
+  });
+  console.warn = (...args) => warnings.push(args.join(' '));
+  globalThis.fetch = async (url) => {
+    const handle = new URL(url).pathname.slice(1);
+    return new Response(livePage(handle), { status: 200 });
+  };
+  assert.deepEqual(await checkCanary(), { ok: true });
+  assert.ok(warnings.some((line) => line.includes(CANARY_DEAD)));
 });

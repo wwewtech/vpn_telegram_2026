@@ -1,5 +1,4 @@
-// Сортирует data/bots.json строго по алфавиту (по хендлу, без учёта регистра).
-// Запуск: node scripts/sort-bots.mjs (или npm run sort). Скрипт идемпотентен.
+// Сортирует data/bots.json по хендлу без учёта регистра.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DATA_PATH, isWellFormed, loadBots, serializeBots, sortBots } from './lib.mjs';
 
@@ -15,15 +14,8 @@ try {
   fail(error.message);
 }
 
-// Форма записей проверяется ДО сортировки: битый handle (например, не строка)
-// иначе молча сортировался бы как пустой и молча переписывался бы в файл —
-// с потерей исходных данных и exit code 0. Сейчас такой случай падает loudly,
-// как в generate-readme.mjs и check-links.mjs.
 if (!isWellFormed(bots)) {
-  fail(
-    'в data/bots.json есть записи без строкового поля "handle" — файл не тронут. ' +
-      'Запустите npm run validate для деталей.',
-  );
+  fail('в data/bots.json есть записи без строкового поля "handle" — файл не тронут. Запустите npm run validate для деталей.');
 }
 
 const sorted = sortBots(bots);
