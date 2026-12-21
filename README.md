@@ -51,7 +51,7 @@ _Важно: доступность ботов может меняться. Ес
 | 1 | @AbdalV2rayBot | 2026-12 | [t.me/AbdalV2rayBot](https://t.me/AbdalV2rayBot) |
 | 2 | @abs_vpnbot | 2026-12 | [t.me/abs_vpnbot](https://t.me/abs_vpnbot) |
 | 3 | @AbsCVPNbot | 2026-12 | [t.me/AbsCVPNbot](https://t.me/AbsCVPNbot) |
-| 4 | @AbsVPNbot | — | [t.me/AbsVPNbot](https://t.me/AbsVPNbot) |
+| 4 | @AbsVPNbot | 2026-12 | [t.me/AbsVPNbot](https://t.me/AbsVPNbot) |
 | 5 | @addvless_bot | 2026-12 | [t.me/addvless_bot](https://t.me/addvless_bot) |
 | 6 | @Adrenaline_VPN_bot | 2026-12 | [t.me/Adrenaline_VPN_bot](https://t.me/Adrenaline_VPN_bot) |
 | 7 | @adrinaliainbot | 2026-12 | [t.me/adrinaliainbot](https://t.me/adrinaliainbot) |
@@ -629,7 +629,7 @@ _Важно: доступность ботов может меняться. Ес
 | 579 | @socvpn_bot | 2026-12 | [t.me/socvpn_bot](https://t.me/socvpn_bot) |
 | 580 | @SodaHubBot | 2026-12 | [t.me/SodaHubBot](https://t.me/SodaHubBot) |
 | 581 | @Sodavpnservicebot | 2026-12 | [t.me/Sodavpnservicebot](https://t.me/Sodavpnservicebot) |
-| 582 | @SohoVpnBot | — | [t.me/SohoVpnBot](https://t.me/SohoVpnBot) |
+| 582 | @SohoVpnBot | 2026-12 | [t.me/SohoVpnBot](https://t.me/SohoVpnBot) |
 | 583 | @soikavpnbot | 2026-12 | [t.me/soikavpnbot](https://t.me/soikavpnbot) |
 | 584 | @SoloNetVPN_bot | 2026-12 | [t.me/SoloNetVPN_bot](https://t.me/SoloNetVPN_bot) |
 | 585 | @solyvpnbot | 2026-12 | [t.me/solyvpnbot](https://t.me/solyvpnbot) |
