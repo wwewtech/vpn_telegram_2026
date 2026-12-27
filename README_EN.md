@@ -813,7 +813,7 @@ _Note: bot availability changes. If one doesn't work, try the next one._
 | 757 | @VpnPantherBot | 2026-12 | [t.me/VpnPantherBot](https://t.me/VpnPantherBot) |
 | 758 | @vpnplatina_bot | 2026-12 | [t.me/vpnplatina_bot](https://t.me/vpnplatina_bot) |
 | 759 | @VPNPPLBot | 2026-12 | [t.me/VPNPPLBot](https://t.me/VPNPPLBot) |
-| 760 | @vpnsaul_bot | — | [t.me/vpnsaul_bot](https://t.me/vpnsaul_bot) |
+| 760 | @vpnsaul_bot | 2026-12 | [t.me/vpnsaul_bot](https://t.me/vpnsaul_bot) |
 | 761 | @vpnsave | 2026-12 | [t.me/vpnsave](https://t.me/vpnsave) |
 | 762 | @vpnsbox_bot | 2026-12 | [t.me/vpnsbox_bot](https://t.me/vpnsbox_bot) |
 | 763 | @vpnslark_bot | 2026-12 | [t.me/vpnslark_bot](https://t.me/vpnslark_bot) |
