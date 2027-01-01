@@ -1,5 +1,5 @@
 {
-  "name": "vpn-telegram-2026",
+  "name": "vpn-telegram-2027",
   "version": "1.0.0",
   "private": true,
   "description": "Каталог Telegram-ботов с VPN для России. Источник данных — data/bots.json, таблица в README.md генерируется.",
