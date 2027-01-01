@@ -92,9 +92,20 @@ export function isTmeMarkupUnrecognized(html) {
 }
 
 export function tmeEntityType(html, handle) {
-  const extra = String(html).match(/tgme_page_extra[^>]*>([^<]*)</)?.[1]?.trim() ?? '';
+  const source = String(html);
+  const extra = source.match(/tgme_page_extra[^>]*>([^<]*)</)?.[1]?.trim() ?? '';
   if (!extra) return null;
-  if (extra.replace(/^@/, '').toLowerCase() === String(handle).toLowerCase()) return 'bot';
+  const ownHandle = extra.replace(/^@/, '').toLowerCase() === String(handle).toLowerCase();
+  if (ownHandle) {
+    // Личный аккаунт, в отличие от бота, на t.me показывает своё @имя в
+    // tgme_page_extra, но кнопку «Send Message», а не «Start Bot». Без этой
+    // проверки такой аккаунт принимался за бота и получал verified.
+    // Описание «You can contact @… right away.» у обоих типов одинаковое,
+    // поэтому ориентируемся только на подпись кнопки.
+    const actionLabel = source.match(/tgme_action_button[^>]*>([^<]*)</)?.[1]?.trim() ?? '';
+    if (/send message/i.test(actionLabel)) return 'user';
+    return 'bot';
+  }
   if (/subscribers?\b/i.test(extra)) return 'channel';
   if (/members?\b/i.test(extra)) return 'group';
   if (/^bot$/i.test(extra) || /^бот$/i.test(extra)) return 'bot';
