@@ -1,6 +1,6 @@
 // Сортирует data/bots.json по хендлу без учёта регистра.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { DATA_PATH, isWellFormed, loadBots, serializeBots, sortBots } from './lib.mjs';
+import { DATA_PATH, handleFormatProblem, isWellFormed, loadBots, serializeBots, sortBots } from './lib.mjs';
 
 function fail(message) {
   console.error(`Ошибка: ${message}`);
@@ -16,6 +16,13 @@ try {
 
 if (!isWellFormed(bots)) {
   fail('в data/bots.json есть записи без строкового поля "handle" — файл не тронут. Запустите npm run validate для деталей.');
+}
+
+// Некорректный хендл (пустой, с пробелами, `|` и т.п.) сортировка раньше
+// тихо переписывала в начало файла. Проверяем формат до записи.
+const badHandle = bots.map(handleFormatProblem).find((problem) => problem !== null);
+if (badHandle !== undefined) {
+  fail(`в data/bots.json ${badHandle} — файл не тронут. Запустите npm run validate для деталей.`);
 }
 
 const sorted = sortBots(bots);

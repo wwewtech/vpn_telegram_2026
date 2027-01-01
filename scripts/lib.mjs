@@ -25,7 +25,19 @@ export function replaceBadgeStamp(text, stamp) {
 export const HANDLE_RE = /^[A-Za-z0-9_]{5,32}$/;
 export const VERIFIED_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const REF_LINK_RE =
-  /(https?:\/\/t\.me\/[^\s)\]]*[?#][^\s)\]]*)|(https?:\/\/telegram\.me\/[^\s)\]]*[?#][^\s)\]]*)|(tg:\/\/(?!join\?invite=)[^\s)\]]*\?[^\s)\]]*)/;
+  /(https?:\/\/(?:www\.)?t\.me\/[^\s)\]]*[?#][^\s)\]]*)|(https?:\/\/(?:www\.)?telegram\.me\/[^\s)\]]*[?#][^\s)\]]*)|(https?:\/\/telegram\.dog\/[^\s)\]]*[?#][^\s)\]]*)|(tg:\/\/(?!join\?invite=)[^\s)\]]*\?[^\s)\]]*)/i;
+
+/**
+ * Хендлы, которые нельзя пускать в сгенерированные URL/таблицу: не строка,
+ * пустая строка или не подходит под формат username Telegram. Возвращает
+ * текст проблемы для сообщения об ошибке (или null, если запись корректна).
+ */
+export function handleFormatProblem(bot) {
+  if (bot === null || typeof bot !== 'object' || Array.isArray(bot)) return 'запись должна быть объектом';
+  if (typeof bot.handle !== 'string') return 'поле handle должно быть строкой';
+  if (!HANDLE_RE.test(bot.handle)) return `некорректный handle ${JSON.stringify(bot.handle)}`;
+  return null;
+}
 
 export function loadBots() {
   let data;

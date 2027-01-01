@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import {
   DATA_PATH,
   applyVerified,
+  handleFormatProblem,
   isMissingBotPage,
   isTmeMarkupUnrecognized,
   isWellFormed,
@@ -233,6 +234,14 @@ async function main() {
 
   if (!isWellFormed(bots)) {
     console.error('Ошибка: в data/bots.json есть записи без строкового поля "handle" — запускайте npm run validate для деталей.');
+    process.exit(1);
+  }
+
+  // Без валидации формата linkcheck ходил бы на t.me/ (пустой хендл),
+  // t.me/a_bot?start=ref (параметр утекал бы в URL) и т.п.
+  const badHandle = bots.map(handleFormatProblem).find((problem) => problem !== null);
+  if (badHandle !== undefined) {
+    console.error(`Ошибка: в data/bots.json ${badHandle} — запускайте npm run validate.`);
     process.exit(1);
   }
 
