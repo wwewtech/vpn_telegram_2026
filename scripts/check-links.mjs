@@ -67,6 +67,13 @@ export async function fetchPage(handle, attempt = 1) {
         detail: 'это ГРУППА (N members), а не бот — каталог принимает только ботов',
       };
     }
+    if (entityType === 'user') {
+      return {
+        handle,
+        status: 'notbot',
+        detail: 'это личный аккаунт (Send Message), а не бот — каталог принимает только ботов',
+      };
+    }
     return { handle, status: 'ok' };
   } catch (error) {
     if (error instanceof MethodError) throw error;
@@ -175,7 +182,7 @@ export function renderReport(results, checkedAt) {
   const unreachable = results.filter((item) => item.status === 'unreachable');
   const notbot = results.filter((item) => item.status === 'notbot');
   if (dead.length === 0 && unreachable.length === 0 && notbot.length === 0) return '';
-  const lines = [`## Автопроверка ссылок: ${checkedAt}`, '', `Проверено ботов: ${results.length}. Подозрительных: ${dead.length}.`];
+  const lines = [`## Автопроверка ссылок: ${checkedAt}`, '', `Проверено ботов: ${results.length}. Подозрительных: ${dead.length + notbot.length}.`];
   if (dead.length > 0) {
     lines.push(
       '',

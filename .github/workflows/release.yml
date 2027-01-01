@@ -41,19 +41,22 @@ jobs:
 
       - name: Compute tag and previous tag
         id: tags
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           NOW=$(date -u +%Y.%m)
-          TAG="${{ github.event.inputs.tag }}"
+          TAG="$INPUT_TAG"
           if [ -z "$TAG" ]; then TAG="v$NOW"; fi
           # предыдущий тег по дате (для changelog)
-          PREV=$(git tag --sort=-creatordate | grep -E '^v[0-9]{4}\.[0-9]{2}$' | grep -v "^$TAG\$" | head -1)
+          PREV=$(git tag --sort=-creatordate | grep -E '^v[0-9]{4}\.[0-9]{2}$' | grep -v -F "$TAG" | head -1)
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "prev=${PREV:-}" >> "$GITHUB_OUTPUT"
           echo "Тег: $TAG, предыдущий: ${PREV:-<первый релиз>}"
 
       - name: Check out the exact tagged revision on reruns
+        env:
+          TAG: ${{ steps.tags.outputs.tag }}
         run: |
-          TAG="${{ steps.tags.outputs.tag }}"
           # Повторный запуск существующего релиза не должен смешивать старый архив
           # тега с новыми данными main. Считаем notes строго по содержимому тега.
           if git rev-parse "$TAG" >/dev/null 2>&1; then
@@ -62,10 +65,11 @@ jobs:
 
       - name: Bots count now and at previous release
         id: counts
+        env:
+          PREV: ${{ steps.tags.outputs.prev }}
         run: |
           NOW_BOTS=$(node -e "console.log(JSON.parse(require('fs').readFileSync('data/bots.json','utf8')).length)")
           echo "now=$NOW_BOTS" >> "$GITHUB_OUTPUT"
-          PREV="${{ steps.tags.outputs.prev }}"
           if [ -n "$PREV" ]; then
             git show "$PREV:data/bots.json" > /tmp/prev-bots.json 2>/dev/null || echo "[]" > /tmp/prev-bots.json
             PREV_BOTS=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('/tmp/prev-bots.json','utf8')).length)}catch{console.log(0)}")
@@ -76,11 +80,12 @@ jobs:
 
       - name: Build release notes
         id: notes
+        env:
+          TAG: ${{ steps.tags.outputs.tag }}
+          PREV: ${{ steps.tags.outputs.prev }}
+          NOW_BOTS: ${{ steps.counts.outputs.now }}
+          PREV_BOTS: ${{ steps.counts.outputs.prev_count }}
         run: |
-          TAG="${{ steps.tags.outputs.tag }}"
-          PREV="${{ steps.tags.outputs.prev }}"
-          NOW_BOTS="${{ steps.counts.outputs.now }}"
-          PREV_BOTS="${{ steps.counts.outputs.prev_count }}"
           {
             echo "## Каталог VPN-ботов: $TAG"
             echo ""
@@ -102,8 +107,8 @@ jobs:
       - name: Create tag and release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tags.outputs.tag }}
         run: |
-          TAG="${{ steps.tags.outputs.tag }}"
           if git rev-parse "$TAG" >/dev/null 2>&1; then
             echo "Тег $TAG уже существует — создаю только release (или обновляю существующий)."
             gh release view "$TAG" >/dev/null 2>&1 && gh release edit "$TAG" --notes-file release-notes.md || gh release create "$TAG" --title "$TAG" --notes-file release-notes.md

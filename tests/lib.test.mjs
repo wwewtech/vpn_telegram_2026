@@ -16,6 +16,7 @@ import {
   replaceBadgeStamp,
   serializeBots,
   sortBots,
+  tmeEntityType,
 } from '../scripts/lib.mjs';
 
 const bot = (handle, extra = {}) => ({ handle, ...extra });
@@ -295,6 +296,32 @@ test('replaceBadgeStamp: заменяет все бейджи updated, не то
 
 const LIVE_HTML_FULL =
   '    <meta property="og:title" content="BotFather"><meta property="og:description" content="BotFather is the one bot to rule them all.">';
+
+test('tmeEntityType: бот по @handle в extra и кнопке Start Bot', () => {
+  const html =
+    '<meta property="og:title" content="Bot"><meta property="og:description" content="VPN bot"><div class="tgme_page_extra">@some_bot</div><div class="tgme_page_action"><a class="tgme_action_button_new" href="tg://resolve?domain=some_bot">Start Bot</a></div>';
+  assert.equal(tmeEntityType(html, 'some_bot'), 'bot');
+});
+
+test('tmeEntityType: личный аккаунт с @handle в extra — не бот (Send Message)', () => {
+  const html =
+    '<meta property="og:title" content="Person"><meta property="og:description" content="You can contact @someuser right away."><div class="tgme_page_extra">@someuser</div><div class="tgme_page_action"><a class="tgme_action_button_new" href="tg://resolve?domain=someuser">Send Message</a></div>';
+  assert.equal(tmeEntityType(html, 'someuser'), 'user');
+});
+
+test('tmeEntityType: бот с описанием «You can contact @…» и кнопкой Start Bot — бот', () => {
+  const html =
+    '<meta property="og:title" content="Person"><meta property="og:description" content="You can contact @some_bot right away."><div class="tgme_page_extra">@some_bot</div><div class="tgme_page_action"><a class="tgme_action_button_new" href="tg://resolve?domain=some_bot">Start Bot</a></div>';
+  assert.equal(tmeEntityType(html, 'some_bot'), 'bot');
+});
+
+test('tmeEntityType: канал и группа определяются по счётчикам', () => {
+  assert.equal(
+    tmeEntityType('<div class="tgme_page_extra">12 345 subscribers</div>', 'somechannel'),
+    'channel',
+  );
+  assert.equal(tmeEntityType('<div class="tgme_page_extra">1 234 members</div>', 'somegroup'), 'group');
+});
 
 test('isTmeMarkupUnrecognized: живая страница распознаётся, битая/пустая разметка — нет', () => {
   assert.equal(isTmeMarkupUnrecognized(LIVE_HTML_FULL), false);
