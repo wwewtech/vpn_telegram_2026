@@ -90,3 +90,49 @@ test('validate и validate-schema: одинаково отвергают бит�
   assert.equal(runScript(dir, 'validate-schema.mjs').code, 1, 'validate-schema.mjs принял битый handle');
   rmSync(dir, { recursive: true, force: true });
 });
+
+test('sort-bots: некорректный handle (пустой, пробел, пайп) — падает и не трогает файл', () => {
+  for (const handle of ['', ' ', 'a|b_c', 'a_bot\nnext']) {
+    const dir = makeSandbox(`[\n  { "handle": "a_bot" },\n  { "handle": ${JSON.stringify(handle)} }\n]\n`);
+    const before = readFileSync(path.join(dir, 'data/bots.json'), 'utf8');
+    const result = runScript(dir, 'sort-bots.mjs');
+    assert.equal(result.code, 1, `sort-bots принял handle ${JSON.stringify(handle)}`);
+    assert.match(result.stdout, /некорректный handle/);
+    assert.equal(readFileSync(path.join(dir, 'data/bots.json'), 'utf8'), before, 'файл изменён');
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('generate-readme: некорректный handle — падает до записи README', () => {
+  const dir = makeSandbox('[\n  { "handle": "a|b_c" }\n]\n');
+  for (const file of ['README.md', 'README_EN.md']) {
+    writeFileSync(path.join(dir, file), '# T\n\n[![Updated](https://img.shields.io/badge/updated-2026.01-brightgreen)](x)\n\n<!-- BOTS:START -->\n| stale |\n<!-- BOTS:END -->\n');
+  }
+  for (const file of ['lib.mjs', 'generate-readme.mjs']) {
+    copyFileSync(path.join(ROOT, 'scripts', file), path.join(dir, 'scripts', file));
+  }
+  const before = readFileSync(path.join(dir, 'README.md'), 'utf8');
+  const result = runScript(dir, 'generate-readme.mjs');
+  assert.equal(result.code, 1);
+  assert.match(result.stdout, /некорректный handle/);
+  assert.equal(readFileSync(path.join(dir, 'README.md'), 'utf8'), before, 'README перезаписан');
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('generate-readme: повреждённый бейдж — падает, НЕ переписав README', () => {
+  const dir = makeSandbox('[\n  { "handle": "a_bot" }\n]\n');
+  for (const file of ['lib.mjs', 'generate-readme.mjs']) {
+    copyFileSync(path.join(ROOT, 'scripts', file), path.join(dir, 'scripts', file));
+  }
+  writeFileSync(
+    path.join(dir, 'README.md'),
+    '# T\n\n[![Updated](https://img.shields.io/badge/Обновлено недавно-brightgreen)](x)\n\n<!-- BOTS:START -->\n| stale |\n<!-- BOTS:END -->\n',
+  );
+  writeFileSync(path.join(dir, 'README_EN.md'), '# T\n');
+  const before = readFileSync(path.join(dir, 'README.md'), 'utf8');
+  const result = runScript(dir, 'generate-readme.mjs');
+  assert.equal(result.code, 1);
+  assert.match(result.stdout, /бейдж updated/);
+  assert.equal(readFileSync(path.join(dir, 'README.md'), 'utf8'), before, 'README перезаписан при битом бейдже');
+  rmSync(dir, { recursive: true, force: true });
+});

@@ -19,6 +19,14 @@ test('#fragment — ловится', () => {
   assert.ok(REF_LINK_RE.test('https://t.me/bot#ref'));
 });
 
+test('регистр домена и www: T.ME, www.t.me — ловятся', () => {
+  assert.ok(REF_LINK_RE.test('HTTPS://T.ME/bot?start=ref'));
+  assert.ok(REF_LINK_RE.test('https://WWW.t.me/bot?start=ref'));
+  assert.ok(REF_LINK_RE.test('https://www.telegram.me/bot?start=ref'));
+  assert.ok(REF_LINK_RE.test('https://telegram.dog/bot?start=ref'));
+  assert.ok(!REF_LINK_RE.test('https://www.t.me/clean_bot'));
+});
+
 test('чистые ссылки не помечаются', () => {
   assert.ok(!REF_LINK_RE.test('https://t.me/clean_bot'));
   assert.ok(!REF_LINK_RE.test('https://t.me/clean_bot — без параметров'));
