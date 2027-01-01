@@ -24,7 +24,7 @@ const BATCH_PAUSE_MS = 2500;
 const EMPTY_RESPONSE_STREAK_LIMIT = 8;
 export const CANARY_LIVE = 'BotFather';
 export const CANARY_DEAD = 'zzz_dead_bot_2026_xyz';
-const USER_AGENT = 'Mozilla/5.0 (link-checker; +https://github.com/wwewtech/vpn_telegram_2026)';
+const USER_AGENT = 'Mozilla/5.0 (link-checker; +https://github.com/wwewtech/vpn_telegram_2027)';
 const EMPTY_PAGE_DETAIL = 'пустая страница t.me';
 
 export class MethodError extends Error {}

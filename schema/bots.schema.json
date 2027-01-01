@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/wwewtech/vpn_telegram_2026/main/schema/bots.schema.json",
+  "$id": "https://raw.githubusercontent.com/wwewtech/vpn_telegram_2027/main/schema/bots.schema.json",
   "title": "Каталог VPN-ботов Telegram",
   "description": "Контракт data/bots.json: единственный источник данных каталога. Массив объектов, каждый — один Telegram-бот. Дополнительные свойства запрещены: любое новое поле сначала добавляется сюда, затем в код (validate.mjs сообщит, если код и схема разошлись).",
   "type": "array",
